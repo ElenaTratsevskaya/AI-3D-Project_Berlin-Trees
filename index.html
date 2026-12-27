@@ -1,0 +1,1650 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>Берлин: деревья в 3D — Kepler.gl</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Oranienbaum&display=swap" rel="stylesheet" />
+  <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/redux@4.2.1/dist/redux.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-redux@8.1.3/dist/react-redux.min.js"></script>
+  <script crossorigin src="https://unpkg.com/styled-components@6.1.19/dist/styled-components.min.js"></script>
+  <script crossorigin src="https://unpkg.com/kepler.gl@3.3.0-alpha.21/umd/keplergl.min.js"></script>
+  <script src="berlin-trees-data.js"></script>
+  <script src="berlin-bezirke.js"></script>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1220;
+      color: #e8eefc;
+      font-family: "Segoe UI", sans-serif;
+    }
+    #app {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+    #app .kepler-gl,
+    #app .map-container,
+    #app .mapboxgl-map {
+      width: 100% !important;
+      height: 100% !important;
+    }
+    #map-title {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      z-index: 20;
+      transform: translateX(-50%);
+      box-sizing: border-box;
+      margin: 0;
+      max-width: calc(100vw - 48px);
+      padding: 10px 18px 12px;
+      border-radius: 10px;
+      background: #2c353c;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      color: #ffc9b9;
+      font-family: "Oranienbaum", serif;
+      font-size: 22px;
+      font-weight: 400;
+      line-height: 1.25;
+      text-align: center;
+      pointer-events: none;
+    }
+    #map-title .sub {
+      display: block;
+      margin-top: 6px;
+      color: #b8b4ac;
+      font-family: "Segoe UI", sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.35;
+    }
+    #info {
+      position: fixed;
+      z-index: 20;
+      right: 72px;
+      bottom: 36px;
+      box-sizing: border-box;
+      width: 260px;
+      max-width: calc(100vw - 88px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #2c353c;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+    }
+    #status {
+      box-sizing: border-box;
+      color: #b8b4ac;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    #status strong {
+      display: block;
+      margin-bottom: 4px;
+      color: #e8eefc;
+    }
+    #status .line-fit {
+      display: block;
+      margin-top: 10px;
+      white-space: normal;
+    }
+    #legend {
+      padding-top: 8px;
+      border-top: 1px solid rgba(244, 241, 234, 0.16);
+      color: #b8b4ac;
+      font-size: 12px;
+      line-height: 1.35;
+      pointer-events: none;
+    }
+    #scale-slot {
+      min-height: 19px;
+    }
+    #app .map-scale,
+    #app .side-panel--container,
+    #app .side-bar,
+    #app .map-control,
+    #app .bottom-widget,
+    #app .mapboxgl-ctrl-top-right,
+    #app .mapboxgl-ctrl-bottom-left {
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    #scale-slot svg {
+      display: block;
+      overflow: visible;
+      height: 18px;
+    }
+    #scale-slot svg text {
+      fill: #b8b4ac;
+      font-family: "Segoe UI", sans-serif;
+      font-size: 12px;
+    }
+    #scale-slot svg path {
+      stroke: #b8b4ac;
+    }
+    #legend strong {
+      display: block;
+      margin-bottom: 8px;
+      color: #ffffff;
+      font-size: 12px;
+    }
+    #legend .note {
+      color: #ffffff;
+    }
+    #legend .scale {
+      display: flex;
+      height: 12px;
+      overflow: hidden;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+    #legend .scale span {
+      flex: 1;
+    }
+    #legend .ends {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      color: #b8b4ac;
+    }
+    #callouts {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    #callouts svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .callout-label {
+      position: absolute;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: rgba(255, 201, 185, 0.8);
+      color: #1a1a1a;
+      font-size: 12px;
+      line-height: 1.2;
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+    }
+    #lang-switch {
+      position: fixed;
+      z-index: 21;
+      right: 72px;
+      display: flex;
+      gap: 2px;
+      pointer-events: auto;
+    }
+    #lang-switch button {
+      margin: 0;
+      border: 0;
+      border-radius: 8px;
+      padding: 5px 10px;
+      background: rgba(255, 201, 185, 0.8);
+      color: #1a1a1a;
+      font-family: "Segoe UI", sans-serif;
+      font-size: 12px;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    #lang-switch button.active {
+      background: #2c353c;
+      color: #ffc9b9;
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="callouts"></div>
+  <div id="map-title">Берлин, зоны зелёных насаждений<br>по количеству деревьев на единицу площади<span class="sub">Один шестиугольник на карте — это участок радиусом 120 метров, площадью около 3,7 гектара.</span></div>
+  <div id="lang-switch">
+    <button type="button" data-lang="ru" class="active">RU</button>
+    <button type="button" data-lang="en">EN</button>
+  </div>
+  <div id="info">
+    <div id="status">
+      Загружаю Kepler.gl и точки деревьев…
+    </div>
+    <div id="legend">
+      <strong>Плотность деревьев</strong>
+      <div class="scale">
+        <span style="background:#d68c45"></span>
+        <span style="background:#ffc9b9"></span>
+        <span style="background:#fefee3"></span>
+        <span style="background:#8ab996"></span>
+        <span style="background:#4c956c"></span>
+        <span style="background:#286342"></span>
+      </div>
+      <div class="ends"><span>меньше</span><span>больше</span></div>
+      <span class="note">Цвет и высота столбика показывают число деревьев в шестиугольнике.</span>
+    </div>
+    <div id="scale-slot"></div>
+  </div>
+
+  <script>
+    window.MAPBOX_TOKEN = '';
+
+    let uiLang = 'ru';
+    let lastTreeCount = null;
+    let statusKind = 'loading';
+    let statusDetail = '';
+
+    const I18N = {
+      ru: {
+        pageTitle: 'Берлин: деревья в 3D — Kepler.gl',
+        title: 'Берлин, зоны зелёных насаждений<br>по количеству деревьев на единицу площади',
+        sub: 'Один шестиугольник на карте — это участок радиусом 120 метров, площадью около 3,7 гектара.',
+        loading: 'Загружаю Kepler.gl и точки деревьев…',
+        reading: 'Читаю локальные точки…',
+        legend: 'Плотность деревьев',
+        less: 'меньше',
+        more: 'больше',
+        note: 'Цвет и высота столбика показывают число деревьев в шестиугольнике.',
+        districts: 'районы города',
+        controls: 'Управление картой: колёсико — масштаб, Ctrl + перетаскивание — наклон.',
+        data: 'Данные: Geoportal Berlin, Baumbestand Berlin',
+        failTitle: 'Не удалось открыть карту',
+        libs: 'Не загрузились библиотеки карты. Нужен интернет, затем обновите страницу.',
+        missing: 'Локальные файлы точек и контуров не найдены рядом с картой, а сервис деревьев сейчас недоступен. Проверьте, что berlin-trees-data.js и berlin-bezirke.js лежат в той же папке.',
+        titleLines: ['Берлин, зоны зелёных насаждений', 'по количеству деревьев на единицу площади'],
+        cardLines: [
+          'районы города: Mitte,',
+          'Friedrichshain-Kreuzberg, Pankow,',
+          'Charlottenburg-Wilmersdorf, Tempelhof-',
+          'Schöneberg, Neukölln.',
+          '',
+          'Управление картой: колёсико — масштаб,',
+          'Ctrl + перетаскивание — наклон.',
+          'Данные: Geoportal Berlin, Baumbestand Berlin'
+        ],
+        noteLines: ['Цвет и высота столбика показывают', 'число деревьев в шестиугольнике.']
+      },
+      en: {
+        pageTitle: 'Berlin: trees in 3D — Kepler.gl',
+        title: 'Berlin, green space zones<br>by number of trees per unit area',
+        sub: 'One hexagon on the map is a plot with a radius of 120 meters and an area of about 3.7 hectares.',
+        loading: 'Loading Kepler.gl and tree points…',
+        reading: 'Reading local points…',
+        legend: 'Tree density',
+        less: 'less',
+        more: 'more',
+        note: 'Color and column height show the number of trees in a hexagon.',
+        districts: 'city districts',
+        controls: 'Map controls: wheel — zoom, Ctrl + drag — tilt.',
+        data: 'Data: Geoportal Berlin, Baumbestand Berlin',
+        failTitle: 'Could not open the map',
+        libs: 'Map libraries did not load. Internet is required, then refresh the page.',
+        missing: 'Local point and contour files were not found next to the map, and the tree service is unavailable. Check that berlin-trees-data.js and berlin-bezirke.js are in the same folder.',
+        titleLines: ['Berlin, green space zones', 'by number of trees per unit area'],
+        cardLines: [
+          'city districts: Mitte,',
+          'Friedrichshain-Kreuzberg, Pankow,',
+          'Charlottenburg-Wilmersdorf, Tempelhof-',
+          'Schöneberg, Neukölln.',
+          '',
+          'Map controls: wheel — zoom,',
+          'Ctrl + drag — tilt.',
+          'Data: Geoportal Berlin, Baumbestand Berlin'
+        ],
+        noteLines: ['Color and column height show', 'the number of trees in a hexagon.']
+      }
+    };
+
+    function t() {
+      return I18N[uiLang] || I18N.ru;
+    }
+
+    function setStatus(html) {
+      document.getElementById('status').innerHTML = html;
+    }
+
+    function treeWord(count) {
+      if (uiLang === 'en') return count === 1 ? 'tree' : 'trees';
+      const n = Math.abs(count) % 100;
+      const n1 = n % 10;
+      if (n > 10 && n < 20) return 'деревьев';
+      if (n1 === 1) return 'дерево';
+      if (n1 >= 2 && n1 <= 4) return 'дерева';
+      return 'деревьев';
+    }
+
+    function mapCaption(count) {
+      const copy = t();
+      const locale = uiLang === 'en' ? 'en-US' : 'ru-RU';
+      return count.toLocaleString(locale) +
+        ' ' + treeWord(count) + ', ' + copy.districts + ': Mitte, Friedrichshain-Kreuzberg, Pankow, Charlottenburg-Wilmersdorf, Tempelhof-Schöneberg, Neukölln.<br>' +
+        '<span class="line-fit">' + copy.controls + '</span><br>' +
+        copy.data;
+    }
+
+    function fail(message) {
+      statusKind = 'fail';
+      statusDetail = message;
+      setStatus('<strong>' + t().failTitle + '</strong>' + message);
+    }
+
+    function placeLangSwitch() {
+      const lang = document.getElementById('lang-switch');
+      const info = document.getElementById('info');
+      if (!lang || !info) return;
+      const infoTop = info.getBoundingClientRect().top;
+      lang.style.right = '72px';
+      lang.style.top = Math.max(8, Math.round(infoTop - lang.offsetHeight - 8)) + 'px';
+    }
+
+    function applyLanguage(lang) {
+      uiLang = lang === 'en' ? 'en' : 'ru';
+      const copy = t();
+      document.documentElement.lang = uiLang;
+      document.title = copy.pageTitle;
+      const title = document.getElementById('map-title');
+      if (title) title.innerHTML = copy.title + '<span class="sub">' + copy.sub + '</span>';
+      const legend = document.getElementById('legend');
+      if (legend) {
+        const strong = legend.querySelector('strong');
+        const ends = legend.querySelectorAll('.ends span');
+        const note = legend.querySelector('.note');
+        if (strong) strong.textContent = copy.legend;
+        if (ends[0]) ends[0].textContent = copy.less;
+        if (ends[1]) ends[1].textContent = copy.more;
+        if (note) note.textContent = copy.note;
+      }
+      const buttons = document.querySelectorAll('#lang-switch button');
+      for (let i = 0; i < buttons.length; i++) {
+        buttons[i].classList.toggle('active', buttons[i].getAttribute('data-lang') === uiLang);
+      }
+      if (statusKind === 'caption' && lastTreeCount != null) {
+        setStatus(mapCaption(lastTreeCount));
+      } else if (statusKind === 'reading') {
+        setStatus(copy.reading);
+      } else if (statusKind === 'fail') {
+        setStatus('<strong>' + copy.failTitle + '</strong>' + (statusDetail || copy.missing));
+      } else {
+        setStatus(copy.loading);
+      }
+      placeLangSwitch();
+      window.dispatchEvent(new Event('berlin-language'));
+    }
+
+    function setCaption(count) {
+      lastTreeCount = count;
+      statusKind = 'caption';
+      setStatus(mapCaption(count));
+      placeLangSwitch();
+    }
+
+    const langSwitch = document.getElementById('lang-switch');
+    if (langSwitch) {
+      langSwitch.addEventListener('click', function (event) {
+        const button = event.target.closest('button');
+        if (!button) return;
+        applyLanguage(button.getAttribute('data-lang'));
+      });
+    }
+    window.addEventListener('resize', placeLangSwitch);
+    window.addEventListener('berlin-frame', placeLangSwitch);
+    placeLangSwitch();
+
+    if (typeof React === 'undefined' || typeof ReactDOM === 'undefined' || typeof Redux === 'undefined' || typeof ReactRedux === 'undefined' || typeof KeplerGl === 'undefined') {
+      fail(t().libs);
+    } else {
+      const reducers = Redux.combineReducers({
+        keplerGl: KeplerGl.keplerGlReducer
+      });
+      const middleWares = KeplerGl.enhanceReduxMiddleware([]);
+      const store = Redux.createStore(
+        reducers,
+        {},
+        Redux.compose(Redux.applyMiddleware.apply(Redux, middleWares))
+      );
+
+      function viewportSize() {
+        const width = Math.round(window.innerWidth || document.documentElement.clientWidth || 0);
+        const inner = Math.round(window.innerHeight || document.documentElement.clientHeight || 0);
+        let height = inner;
+
+        if (window.visualViewport && window.visualViewport.height > 0) {
+          height = Math.min(height, Math.round(window.visualViewport.offsetTop + window.visualViewport.height));
+        }
+        const client = Math.round(document.documentElement.clientHeight || 0);
+        if (client >= 240) height = Math.min(height, client);
+
+        const outer = window.outerHeight || 0;
+        const screenTop = Number.isFinite(window.screenY) ? window.screenY : (window.screenTop || 0);
+        const availTop = window.screen.availTop || 0;
+        const availHeight = window.screen.availHeight || 0;
+        const screenH = window.screen.height || 0;
+        const realWindow = outer >= 240 && inner >= 240 && outer + 2 >= inner;
+
+        if (realWindow && availHeight >= 240) {
+          const hiddenBottom = Math.round(screenTop + outer - (availTop + availHeight));
+          if (hiddenBottom > 0 && inner - hiddenBottom >= 240) {
+            height = Math.min(height, inner - hiddenBottom);
+          }
+
+          const chrome = Math.max(0, outer - inner);
+          const workContent = Math.round(availHeight - chrome);
+          if (workContent >= 240 && inner - workContent > 0 && outer >= availHeight - 2) {
+            height = Math.min(height, workContent);
+          }
+
+          const taskbar = Math.max(0, screenH - availHeight);
+          if (taskbar >= 24 && screenH >= 240 && outer >= screenH - 16) {
+            const fit = Math.round(availHeight - chrome);
+            if (fit >= 240) height = Math.min(height, fit);
+          }
+        }
+
+        height = Math.max(240, Math.min(inner || height, height));
+        return {
+          width: width,
+          height: height,
+          hidden: Math.max(0, inner - height)
+        };
+      }
+
+      function App() {
+        const pair = React.useState(viewportSize());
+        const dimensions = pair[0];
+        const setDimensions = pair[1];
+
+        React.useEffect(function () {
+          function onResize() {
+            setDimensions(viewportSize());
+          }
+          window.addEventListener('resize', onResize);
+          window.addEventListener('berlin-frame', onResize);
+          if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', onResize);
+            window.visualViewport.addEventListener('scroll', onResize);
+          }
+          return function () {
+            window.removeEventListener('resize', onResize);
+            window.removeEventListener('berlin-frame', onResize);
+            if (window.visualViewport) {
+              window.visualViewport.removeEventListener('resize', onResize);
+              window.visualViewport.removeEventListener('scroll', onResize);
+            }
+          };
+        }, []);
+
+        return React.createElement(
+          'div',
+          { style: { position: 'absolute', top: 0, left: 0, width: dimensions.width + 'px', height: dimensions.height + 'px' } },
+          React.createElement(KeplerGl.KeplerGl, {
+            mapboxApiAccessToken: window.MAPBOX_TOKEN,
+            id: 'map',
+            width: dimensions.width,
+            height: dimensions.height
+          })
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById('app'));
+      root.render(
+        React.createElement(ReactRedux.Provider, { store: store }, React.createElement(App))
+      );
+
+      function csvToDataset(csv) {
+        const lines = String(csv || '').trim().split(/\r?\n/);
+        const header = lines[0].split(',');
+        const hasCount = header.length > 2 && header[2] === 'count';
+        const rows = [];
+        let treeCount = 0;
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i];
+          if (!line) continue;
+          const parts = line.split(',');
+          if (parts.length < 2) continue;
+          const lat = parseFloat(parts[0]);
+          const lng = parseFloat(parts[1]);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+          if (hasCount) {
+            const count = parseInt(parts[2], 10);
+            const n = Number.isFinite(count) && count > 0 ? count : 0;
+            if (!hexBelongsToMap(lat, lng)) continue;
+            treeCount += n;
+            for (let k = 0; k < n; k++) rows.push([lat, lng]);
+          } else {
+            rows.push([lat, lng]);
+            treeCount += 1;
+          }
+        }
+        return {
+          fields: [
+            { name: 'lat', type: 'real' },
+            { name: 'lng', type: 'real' }
+          ],
+          rows: rows,
+          hasCount: false,
+          fromHex: hasCount,
+          treeCount: treeCount
+        };
+      }
+
+      function treesToDataset(elements) {
+        const fields = [
+          { name: 'lat', type: 'real' },
+          { name: 'lng', type: 'real' }
+        ];
+        const rows = [];
+        for (let i = 0; i < elements.length; i++) {
+          const el = elements[i];
+          if (Number.isFinite(el.lat) && Number.isFinite(el.lon)) {
+            rows.push([el.lat, el.lon]);
+          }
+        }
+        return { fields: fields, rows: rows };
+      }
+
+      function loadLocalTrees() {
+        if (typeof window.BERLIN_TREES_CSV !== 'string') {
+          return null;
+        }
+        if (window.BERLIN_TREES_CSV.indexOf('lat,lng') !== 0) {
+          return null;
+        }
+        const dataset = csvToDataset(window.BERLIN_TREES_CSV);
+        return dataset.rows.length ? dataset : null;
+      }
+
+      function ringContains(lng, lat, ring) {
+        let inside = false;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const xi = ring[i][0];
+          const yi = ring[i][1];
+          const xj = ring[j][0];
+          const yj = ring[j][1];
+          const intersect = ((yi > lat) !== (yj > lat)) &&
+            (lng < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-16) + xi);
+          if (intersect) inside = !inside;
+        }
+        return inside;
+      }
+
+      function featureContains(lng, lat, feature) {
+        const geom = feature.geometry;
+        const polygons = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+        for (let p = 0; p < polygons.length; p++) {
+          const rings = polygons[p];
+          if (!ringContains(lng, lat, rings[0])) continue;
+          let inHole = false;
+          for (let h = 1; h < rings.length; h++) {
+            if (ringContains(lng, lat, rings[h])) inHole = true;
+          }
+          if (!inHole) return true;
+        }
+        return false;
+      }
+
+      function hexBelongsToMap(lat, lng) {
+        const geo = window.BERLIN_BEZIRKE;
+        if (!geo || !geo.features) return true;
+        for (let f = 0; f < geo.features.length; f++) {
+          if (featureContains(lng, lat, geo.features[f])) return true;
+        }
+        return distanceToDistrictsMeters(lat, lng) <= 500;
+      }
+
+      function distanceToDistrictsMeters(lat, lng) {
+        const geo = window.BERLIN_BEZIRKE;
+        if (!geo || !geo.features) return 0;
+        const mLat = 111320;
+        const mLng = 111320 * Math.cos(lat * Math.PI / 180);
+        let best = Infinity;
+        for (let f = 0; f < geo.features.length; f++) {
+          const geom = geo.features[f].geometry;
+          const polygons = geom.type === 'Polygon' ? [geom.coordinates] : geom.coordinates;
+          for (let p = 0; p < polygons.length; p++) {
+            const ring = polygons[p][0];
+            for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+              const d = segmentDistanceMeters(lat, lng, ring[j], ring[i], mLat, mLng);
+              if (d < best) best = d;
+            }
+          }
+        }
+        return best;
+      }
+
+      function segmentDistanceMeters(lat, lng, a, b, mLat, mLng) {
+        const px = lng * mLng;
+        const py = lat * mLat;
+        const ax = a[0] * mLng;
+        const ay = a[1] * mLat;
+        const bx = b[0] * mLng;
+        const by = b[1] * mLat;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const len2 = dx * dx + dy * dy;
+        let t = len2 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+        if (t < 0) t = 0;
+        if (t > 1) t = 1;
+        const ex = px - (ax + t * dx);
+        const ey = py - (ay + t * dy);
+        return Math.sqrt(ex * ex + ey * ey);
+      }
+
+      function filterTreesToDistricts(dataset) {
+        const geo = window.BERLIN_BEZIRKE;
+        if (!geo || !geo.features) return dataset;
+        const rows = [];
+        for (let i = 0; i < dataset.rows.length; i++) {
+          const lat = dataset.rows[i][0];
+          const lng = dataset.rows[i][1];
+          for (let f = 0; f < geo.features.length; f++) {
+            if (featureContains(lng, lat, geo.features[f])) {
+              rows.push(dataset.rows[i]);
+              break;
+            }
+          }
+        }
+        return { fields: dataset.fields, rows: rows };
+      }
+
+      function ringCentroid(ring) {
+        let area = 0;
+        let cx = 0;
+        let cy = 0;
+        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+          const p = ring[j];
+          const q = ring[i];
+          const f = p[0] * q[1] - q[0] * p[1];
+          area += f;
+          cx += (p[0] + q[0]) * f;
+          cy += (p[1] + q[1]) * f;
+        }
+        area *= 0.5;
+        if (Math.abs(area) < 1e-12) {
+          let sx = 0;
+          let sy = 0;
+          for (let i = 0; i < ring.length; i++) {
+            sx += ring[i][0];
+            sy += ring[i][1];
+          }
+          return { lng: sx / ring.length, lat: sy / ring.length };
+        }
+        return { lng: cx / (6 * area), lat: cy / (6 * area) };
+      }
+
+      function districtCallouts() {
+        const offsets = {
+          'Mitte': { dx: -70, dy: -28 },
+          'Friedrichshain-Kreuzberg': { dx: 96, dy: -18 },
+          'Pankow': { dx: 78, dy: 8 },
+          'Charlottenburg-Wilmersdorf': { dx: -118, dy: -16 },
+          'Tempelhof-Schöneberg': { dx: -108, dy: 26 },
+          'Neukölln': { dx: 78, dy: 28 }
+        };
+        const geo = window.BERLIN_BEZIRKE;
+        const list = [];
+        if (!geo || !geo.features) return list;
+        for (let i = 0; i < geo.features.length; i++) {
+          const feature = geo.features[i];
+          const name = feature.properties.name;
+          const ring = feature.geometry.coordinates[0][0];
+          const center = ringCentroid(ring);
+          const offset = offsets[name] || { dx: 40, dy: -24 };
+          list.push({
+            name: name,
+            lat: center.lat,
+            lng: center.lng,
+            dx: offset.dx,
+            dy: offset.dy
+          });
+        }
+        return list;
+      }
+
+      const DISTRICTS = districtCallouts();
+
+      function lngToWorldX(lng, scale) {
+        return (lng + 180) / 360 * scale;
+      }
+
+      function latToWorldY(lat, scale) {
+        const rad = lat * Math.PI / 180;
+        return (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * scale;
+      }
+
+      let mapboxMap = null;
+
+      function findMapboxMap() {
+        const app = document.getElementById('app');
+        if (!app) return null;
+        const key = Object.keys(app).find(function (name) {
+          return name.indexOf('__reactContainer') === 0 || name.indexOf('__reactFiber') === 0;
+        });
+        if (!key) return null;
+        let fiber = app[key];
+        if (fiber && fiber.current) fiber = fiber.current;
+        const seen = typeof Set === 'function' ? new Set() : null;
+        const stack = fiber ? [fiber] : [];
+        let steps = 0;
+        while (stack.length && steps < 12000) {
+          const nodeFiber = stack.pop();
+          if (!nodeFiber) continue;
+          if (seen) {
+            if (seen.has(nodeFiber)) continue;
+            seen.add(nodeFiber);
+          }
+          steps++;
+          const node = nodeFiber.stateNode;
+          if (node && node._map && typeof node._map.project === 'function') {
+            return node._map;
+          }
+          if (nodeFiber.child) stack.push(nodeFiber.child);
+          if (nodeFiber.sibling) stack.push(nodeFiber.sibling);
+        }
+        return null;
+      }
+
+      function projectDistrict(lat, lng, mapState, width, height) {
+        if (!mapboxMap || typeof mapboxMap.project !== 'function') {
+          mapboxMap = findMapboxMap();
+        }
+        if (mapboxMap) {
+          const projected = mapboxMap.project([lng, lat]);
+          return { x: projected.x, y: projected.y };
+        }
+        const scale = 512 * Math.pow(2, mapState.zoom);
+        let x = lngToWorldX(lng, scale) - lngToWorldX(mapState.longitude, scale);
+        let y = latToWorldY(lat, scale) - latToWorldY(mapState.latitude, scale);
+        const bearing = -mapState.bearing * Math.PI / 180;
+        const cosB = Math.cos(bearing);
+        const sinB = Math.sin(bearing);
+        const rx = x * cosB - y * sinB;
+        const ry = x * sinB + y * cosB;
+        const pitch = (mapState.pitch || 0) * Math.PI / 180;
+        const depth = Math.max(0.35, 1 + (ry * Math.sin(pitch)) / (height * 0.9));
+        return {
+          x: width / 2 + rx / depth,
+          y: height / 2 + (ry * Math.cos(pitch)) / depth
+        };
+      }
+
+      function pinPankowCallout(point, width, height) {
+        const onScreen = Number.isFinite(point.x) && Number.isFinite(point.y) &&
+          point.x >= 8 && point.x <= width - 8 &&
+          point.y >= 8 && point.y <= height - 8;
+        if (onScreen) {
+          let labelX = point.x + 70;
+          let labelY = point.y + 2;
+          if (labelX > width - 78) {
+            labelX = point.x - 70;
+          }
+          labelX = Math.max(46, Math.min(width - 46, labelX));
+          labelY = Math.max(22, Math.min(height - 22, labelY));
+          return {
+            anchorX: point.x,
+            anchorY: point.y,
+            labelX: labelX,
+            labelY: labelY
+          };
+        }
+        const anchorX = Math.max(12, Math.min(width - 12, Number.isFinite(point.x) ? point.x : width - 40));
+        const anchorY = Math.max(12, Math.min(height - 12, Number.isFinite(point.y) ? point.y : 12));
+        return {
+          anchorX: anchorX,
+          anchorY: anchorY,
+          labelX: width - 108,
+          labelY: 48
+        };
+      }
+
+      function startCallouts(store) {
+        const root = document.getElementById('callouts');
+        function render() {
+          const inst = store.getState().keplerGl && store.getState().keplerGl.map;
+          if (!inst || !inst.mapState) return;
+          const mapState = inst.mapState;
+          const width = root.clientWidth || mapState.width || window.innerWidth;
+          const height = root.clientHeight || mapState.height || window.innerHeight;
+          if (!mapboxMap) mapboxMap = findMapboxMap();
+          if (mapboxMap && typeof mapboxMap.on === 'function' && !mapboxMap.__calloutBound) {
+            mapboxMap.__calloutBound = true;
+            mapboxMap.on('move', render);
+            mapboxMap.on('zoom', render);
+            mapboxMap.on('pitch', render);
+            mapboxMap.on('rotate', render);
+          }
+          let svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" aria-hidden="true">';
+          let labels = '';
+          for (let i = 0; i < DISTRICTS.length; i++) {
+            const district = DISTRICTS[i];
+            const point = projectDistrict(district.lat, district.lng, mapState, width, height);
+            let anchorX = point.x;
+            let anchorY = point.y;
+            let labelX = point.x + district.dx;
+            let labelY = point.y + district.dy;
+            if (district.name === 'Pankow') {
+              const pinned = pinPankowCallout(point, width, height);
+              anchorX = pinned.anchorX;
+              anchorY = pinned.anchorY;
+              labelX = pinned.labelX;
+              labelY = pinned.labelY;
+            }
+            svg += '<line x1="' + anchorX + '" y1="' + anchorY + '" x2="' + labelX + '" y2="' + labelY + '" stroke="#f4f1ea" stroke-width="1.2" />';
+            svg += '<circle cx="' + anchorX + '" cy="' + anchorY + '" r="3.5" fill="#fefee3" stroke="#286342" stroke-width="1.5" />';
+            labels += '<div class="callout-label" style="left:' + labelX + 'px;top:' + labelY + 'px">' + district.name + '</div>';
+          }
+          svg += '</svg>';
+          root.innerHTML = svg + labels;
+        }
+        render();
+        store.subscribe(render);
+        window.addEventListener('resize', render);
+      }
+
+      function syncMapScale() {
+        const slot = document.getElementById('scale-slot');
+        const live = document.querySelector('#app .map-scale');
+        if (!slot || !live) return false;
+        const svg = live.querySelector('svg');
+        if (!svg) return false;
+        const markup = svg.outerHTML;
+        if (slot.innerHTML !== markup) slot.innerHTML = markup;
+        return true;
+      }
+
+      function applyCamera(zoom) {
+        const nextZoom = Number.isFinite(zoom) ? zoom : 10.65;
+        store.dispatch(KeplerGl.wrapTo('map', KeplerGl.updateMap({
+          latitude: 52.526,
+          longitude: 13.355,
+          zoom: nextZoom,
+          pitch: 48,
+          bearing: -12
+        })));
+        if (!mapboxMap) mapboxMap = findMapboxMap();
+        if (mapboxMap && typeof mapboxMap.jumpTo === 'function') {
+          mapboxMap.jumpTo({
+            center: [13.355, 52.526],
+            zoom: nextZoom,
+            pitch: 48,
+            bearing: -12
+          });
+        }
+      }
+
+      function districtScreenBounds() {
+        if (!mapboxMap) mapboxMap = findMapboxMap();
+        const geo = window.BERLIN_BEZIRKE;
+        let minY = Infinity;
+        let maxY = -Infinity;
+        if (!mapboxMap || typeof mapboxMap.project !== 'function' || !geo || !geo.features) {
+          return { minY: minY, maxY: maxY };
+        }
+        for (let f = 0; f < geo.features.length; f++) {
+          const polygons = geo.features[f].geometry.coordinates;
+          for (let p = 0; p < polygons.length; p++) {
+            const ring = polygons[p][0];
+            for (let i = 0; i < ring.length; i++) {
+              const point = mapboxMap.project(ring[i]);
+              if (point.y < minY) minY = point.y;
+              if (point.y > maxY) maxY = point.y;
+            }
+          }
+        }
+        return { minY: minY, maxY: maxY };
+      }
+
+      let fitToken = 0;
+
+      function restoreCamera() {
+        fitBerlinInView();
+      }
+
+      function fitBerlinInView() {
+        const token = ++fitToken;
+        let zoom = 10.65;
+        let step = 0;
+        applyCamera(zoom);
+        function check() {
+          if (token !== fitToken) return;
+          if (!mapboxMap) mapboxMap = findMapboxMap();
+          const size = viewportSize();
+          const bounds = districtScreenBounds();
+          const title = document.getElementById('map-title');
+          const titleBottom = title ? title.getBoundingClientRect().bottom : 24;
+          const fits = bounds.minY >= titleBottom + 12 && bounds.maxY <= size.height - 100;
+          if (fits || step >= 16 || zoom <= 9.6) return;
+          step += 1;
+          zoom = Math.round((zoom - 0.05) * 100) / 100;
+          applyCamera(zoom);
+          setTimeout(check, 70);
+        }
+        setTimeout(check, 90);
+      }
+
+      function pinMapFrame() {
+        const size = viewportSize();
+        const app = document.getElementById('app');
+        if (app) {
+          app.style.top = '0px';
+          app.style.left = '0px';
+          app.style.width = size.width + 'px';
+          app.style.height = size.height + 'px';
+        }
+        const callouts = document.getElementById('callouts');
+        if (callouts) {
+          callouts.style.top = '0px';
+          callouts.style.left = '0px';
+          callouts.style.right = '0px';
+          callouts.style.width = size.width + 'px';
+          callouts.style.height = size.height + 'px';
+          callouts.style.bottom = 'auto';
+        }
+        const info = document.getElementById('info');
+        if (info) {
+          const cardHeight = info.offsetHeight || 0;
+          let bottomGap = 16;
+          const copyright = document.querySelector('.mapbox-attribution-container');
+          if (copyright) {
+            const copyrightRect = copyright.getBoundingClientRect();
+            if (copyrightRect.height > 0) {
+              bottomGap = Math.max(bottomGap, Math.round(size.height - copyrightRect.top + 8));
+            }
+          }
+          info.style.bottom = 'auto';
+          info.style.top = Math.max(8, size.height - cardHeight - bottomGap) + 'px';
+        }
+        window.scrollTo(0, 0);
+        document.documentElement.scrollTop = 0;
+        document.body.scrollTop = 0;
+        window.dispatchEvent(new Event('berlin-frame'));
+        requestAnimationFrame(function () {
+          if (!mapboxMap) mapboxMap = findMapboxMap();
+          if (mapboxMap && typeof mapboxMap.resize === 'function') {
+            mapboxMap.resize();
+          }
+        });
+      }
+
+      function hideKeplerChrome() {
+        const side = document.querySelector('#app .side-bar');
+        if (side && side.getBoundingClientRect().width > 40) {
+          const closeBtn = document.querySelector('.side-bar__close');
+          if (closeBtn) closeBtn.click();
+        }
+      }
+
+      function ensureBasemap() {
+        if (!mapboxMap) mapboxMap = findMapboxMap();
+        if (!mapboxMap || typeof mapboxMap.getStyle !== 'function') return;
+        let style = null;
+        try {
+          style = mapboxMap.getStyle();
+        } catch (err) {
+          style = null;
+        }
+        if (!style || !style.layers || !style.layers.length) {
+          mapboxMap.setStyle('https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json');
+        }
+      }
+
+      function watchBasemap() {
+        ensureBasemap();
+        if (window.__basemapWatch) return;
+        window.__basemapWatch = true;
+        let step = 0;
+        const timer = setInterval(function () {
+          ensureBasemap();
+          step += 1;
+          if (step >= 16) clearInterval(timer);
+        }, 500);
+      }
+
+      function watchMapScale() {
+        hideKeplerChrome();
+        syncMapScale();
+        pinMapFrame();
+        if (window.__scaleWatch) return;
+        window.__scaleWatch = true;
+        const observer = new MutationObserver(function () {
+          syncMapScale();
+        });
+        observer.observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
+        window.addEventListener('resize', pinMapFrame);
+        window.addEventListener('pageshow', pinMapFrame);
+        if (window.visualViewport) {
+          window.visualViewport.addEventListener('resize', pinMapFrame);
+        }
+        if (!mapboxMap) mapboxMap = findMapboxMap();
+        if (mapboxMap && typeof mapboxMap.on === 'function' && !mapboxMap.__scaleBound) {
+          mapboxMap.__scaleBound = true;
+          mapboxMap.on('zoom', syncMapScale);
+          mapboxMap.on('move', syncMapScale);
+        }
+      }
+
+      function waitForMap() {
+        return new Promise(function (resolve) {
+          (function check() {
+            const maps = store.getState().keplerGl;
+            if (maps && maps.map) {
+              resolve();
+            } else {
+              setTimeout(check, 30);
+            }
+          })();
+        });
+      }
+
+      function districtPoly(feature) {
+        const ring = feature.geometry.coordinates[0][0];
+        return ring.map(function (point) {
+          return point[1] + ' ' + point[0];
+        }).join(' ');
+      }
+
+      function sleep(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+      }
+
+      async function fetchOverpass(query, expectJson) {
+        const endpoints = [
+          'https://lz4.overpass-api.de/api/interpreter',
+          'https://z.overpass-api.de/api/interpreter',
+          'https://overpass-api.de/api/interpreter'
+        ];
+        let lastError = null;
+        for (let attempt = 0; attempt < 8; attempt++) {
+          const url = endpoints[attempt % endpoints.length];
+          try {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+              body: 'data=' + encodeURIComponent(query)
+            });
+            const text = await res.text();
+            const trimmed = text.trim();
+            if (!res.ok || !trimmed) {
+              lastError = new Error('Overpass ' + res.status);
+              await sleep(2500);
+              continue;
+            }
+            if (expectJson) {
+              if (trimmed.charAt(0) !== '{') {
+                lastError = new Error('Overpass ' + res.status);
+                await sleep(2500);
+                continue;
+              }
+              return JSON.parse(trimmed);
+            }
+            if (!/^-?\d+\.\d+,/.test(trimmed.split(/\r?\n/)[0])) {
+              lastError = new Error('Overpass CSV');
+              await sleep(2500);
+              continue;
+            }
+            return trimmed;
+          } catch (err) {
+            lastError = err;
+            await sleep(2500);
+          }
+        }
+        throw lastError || new Error('Не удалось получить данные деревьев');
+      }
+
+      async function fetchTrees() {
+        const geo = window.BERLIN_BEZIRKE;
+        if (!geo || !geo.features) {
+          throw new Error('Нет контуров районов');
+        }
+        const fields = [
+          { name: 'lat', type: 'real' },
+          { name: 'lng', type: 'real' }
+        ];
+        const rows = [];
+        const seen = {};
+        for (let i = 0; i < geo.features.length; i++) {
+          setStatus((uiLang === 'en' ? 'Downloading trees for ' : 'Скачиваю деревья района ') +
+            geo.features[i].properties.name + '…');
+          const query = '[out:csv(::lat,::lon;false;",")][timeout:180];node["natural"="tree"](poly:"' +
+            districtPoly(geo.features[i]) + '");out;';
+          const csv = await fetchOverpass(query, false);
+          const lines = csv.split(/\r?\n/);
+          for (let j = 0; j < lines.length; j++) {
+            const line = lines[j];
+            if (!line) continue;
+            const comma = line.indexOf(',');
+            if (comma < 0) continue;
+            const lat = parseFloat(line.slice(0, comma));
+            const lng = parseFloat(line.slice(comma + 1));
+            if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+            const key = lat.toFixed(7) + ',' + lng.toFixed(7);
+            if (seen[key]) continue;
+            seen[key] = true;
+            rows.push([lat, lng]);
+          }
+          await sleep(1200);
+        }
+        return { fields: fields, rows: rows };
+      }
+
+      function bezirkeDataset() {
+        try {
+          if (typeof KeplerGl.processGeojson === 'function') {
+            return KeplerGl.processGeojson(window.BERLIN_BEZIRKE);
+          }
+        } catch (err) {
+          console.error(err);
+        }
+        return window.BERLIN_BEZIRKE;
+      }
+
+      function treeTotal(dataset) {
+        if (!dataset || !dataset.rows) return 0;
+        if (Number.isFinite(dataset.treeCount)) return dataset.treeCount;
+        return dataset.rows.length;
+      }
+
+      function addMapData(dataset, keepExistingConfig) {
+        store.dispatch(KeplerGl.addDataToMap({
+          datasets: [
+            {
+              info: {
+                label: 'Berlin trees',
+                id: 'berlin_trees'
+              },
+              data: dataset
+            },
+            {
+              info: {
+                label: 'Berlin districts',
+                id: 'berlin_bezirke'
+              },
+              data: bezirkeDataset()
+            }
+          ],
+          options: {
+            centerMap: false,
+            readOnly: false,
+            keepExistingConfig: !!keepExistingConfig
+          },
+          config: keepExistingConfig ? undefined : {
+            version: 'v1',
+            config: {
+              visState: {
+                layers: [
+                  {
+                    id: 'trees-hex',
+                    type: 'hexagon',
+                    config: {
+                      dataId: 'berlin_trees',
+                      label: 'Плотность деревьев',
+                      color: [40, 99, 66],
+                      columns: { lat: 'lat', lng: 'lng' },
+                      isVisible: true,
+                      visConfig: {
+                        opacity: 0.82,
+                        worldUnitSize: 0.12,
+                        resolution: 8,
+                        colorRange: {
+                          name: 'Earthy Tones',
+                          type: 'sequential',
+                          category: 'Custom',
+                          colors: ['#d68c45', '#ffc9b9', '#fefee3', '#8ab996', '#4c956c', '#286342']
+                        },
+                        coverage: 0.9,
+                        sizeRange: [0, 500],
+                        percentile: [0, 100],
+                        elevationPercentile: [0, 100],
+                        elevationScale: 6,
+                        enableElevationZoomFactor: true,
+                        fixedHeight: false,
+                        enable3d: true
+                      }
+                    }
+                  },
+                  {
+                    id: 'district-contours',
+                    type: 'geojson',
+                    config: {
+                      dataId: 'berlin_bezirke',
+                      label: 'Контуры районов',
+                      columns: { geojson: '_geojson' },
+                      isVisible: true,
+                      visConfig: {
+                        opacity: 0.9,
+                        strokeOpacity: 0.95,
+                        thickness: 0.6,
+                        strokeColor: [255, 201, 185],
+                        filled: false,
+                        stroked: true,
+                        enable3d: false,
+                        wireframe: false
+                      }
+                    }
+                  }
+                ]
+              },
+              mapState: {
+                latitude: 52.526,
+                longitude: 13.355,
+                zoom: 10.65,
+                pitch: 48,
+                bearing: -12,
+                dragRotate: true
+              },
+              mapStyle: {
+                styleType: 'dark'
+              }
+            }
+          }
+        }));
+      }
+
+      function recordOrbitVideo() {
+        if (!mapboxMap) mapboxMap = findMapboxMap();
+        if (!mapboxMap || typeof MediaRecorder === 'undefined') return;
+        const closeBtn = document.querySelector('.side-bar__close');
+        if (closeBtn) closeBtn.click();
+        const hide = document.createElement('style');
+        hide.id = 'video-hide-chrome';
+        hide.textContent = '.side-panel--container,.map-control,.mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right,.mapboxgl-ctrl-top-right{visibility:hidden!important}';
+        document.head.appendChild(hide);
+        pinMapFrame();
+
+        function setCam(bearing) {
+          if (!mapboxMap) mapboxMap = findMapboxMap();
+          if (!mapboxMap) return;
+          store.dispatch(KeplerGl.wrapTo('map', KeplerGl.updateMap({
+            latitude: 52.526,
+            longitude: 13.355,
+            zoom: mapboxMap.getZoom(),
+            pitch: 48,
+            bearing: bearing
+          })));
+          mapboxMap.setBearing(bearing);
+        }
+
+        setTimeout(function () {
+          mapboxMap = findMapboxMap() || mapboxMap;
+          pinMapFrame();
+          if (mapboxMap && typeof mapboxMap.resize === 'function') mapboxMap.resize();
+          const canvases = Array.from(document.querySelectorAll('#app canvas'));
+          const base = document.querySelector('#app .mapboxgl-canvas');
+          const deck = canvases.filter(function (canvas) { return canvas !== base; })[0];
+          if (!base || !deck) {
+            hide.remove();
+            return;
+          }
+          const root = document.getElementById('callouts');
+          const size = viewportSize();
+          const out = document.createElement('canvas');
+          out.width = Math.max(1, (root && root.clientWidth) || size.width);
+          out.height = Math.max(1, (root && root.clientHeight) || size.height);
+          const ctx = out.getContext('2d');
+
+          function roundRect(x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+          }
+
+          function viewMetrics() {
+            const cssW = (root && root.clientWidth) || base.clientWidth || out.width;
+            const cssH = (root && root.clientHeight) || base.clientHeight || out.height;
+            return {
+              cssW: cssW,
+              cssH: cssH,
+              sx: out.width / cssW,
+              sy: out.height / cssH
+            };
+          }
+
+          function currentCalloutItems(cssW, cssH) {
+            if (!mapboxMap) mapboxMap = findMapboxMap();
+            const inst = store.getState().keplerGl && store.getState().keplerGl.map;
+            const mapState = (inst && inst.mapState) || {
+              zoom: mapboxMap.getZoom(),
+              bearing: mapboxMap.getBearing(),
+              pitch: mapboxMap.getPitch(),
+              latitude: 52.526,
+              longitude: 13.355
+            };
+            const items = [];
+            for (let i = 0; i < DISTRICTS.length; i++) {
+              const district = DISTRICTS[i];
+              const point = projectDistrict(district.lat, district.lng, mapState, cssW, cssH);
+              let anchorX = point.x;
+              let anchorY = point.y;
+              let labelX = point.x + district.dx;
+              let labelY = point.y + district.dy;
+              if (district.name === 'Pankow') {
+                const pinned = pinPankowCallout(point, cssW, cssH);
+                anchorX = pinned.anchorX;
+                anchorY = pinned.anchorY;
+                labelX = pinned.labelX;
+                labelY = pinned.labelY;
+              }
+              items.push({
+                name: district.name,
+                anchorX: anchorX,
+                anchorY: anchorY,
+                labelX: labelX,
+                labelY: labelY
+              });
+            }
+            return items;
+          }
+
+          function drawCallouts() {
+            const view = viewMetrics();
+            const items = currentCalloutItems(view.cssW, view.cssH);
+            for (let i = 0; i < items.length; i++) {
+              const item = items[i];
+              const ax = item.anchorX * view.sx;
+              const ay = item.anchorY * view.sy;
+              const lx = item.labelX * view.sx;
+              const ly = item.labelY * view.sy;
+              ctx.beginPath();
+              ctx.moveTo(ax, ay);
+              ctx.lineTo(lx, ly);
+              ctx.strokeStyle = '#f4f1ea';
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(ax, ay, 3.5, 0, Math.PI * 2);
+              ctx.fillStyle = '#fefee3';
+              ctx.fill();
+              ctx.strokeStyle = '#286342';
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+              ctx.font = '12px "Segoe UI", sans-serif';
+              const w = ctx.measureText(item.name).width + 14;
+              const h = 20;
+              roundRect(lx - w / 2, ly - h / 2, w, h, 6);
+              ctx.fillStyle = 'rgba(255,201,185,0.8)';
+              ctx.fill();
+              ctx.fillStyle = '#1a1a1a';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(item.name, lx, ly + 0.5);
+            }
+          }
+
+          function drawCard() {
+            const view = viewMetrics();
+            const info = document.getElementById('info');
+            if (!info) return;
+            const r = info.getBoundingClientRect();
+            const left = r.left * view.sx;
+            const top = r.top * view.sy;
+            const right = r.right * view.sx;
+            const width = r.width * view.sx;
+            const height = r.height * view.sy;
+            roundRect(left, top, width, height, 10);
+            ctx.fillStyle = '#2c353c';
+            ctx.fill();
+            const x = left + 12 * view.sx;
+            let y = top + 18 * view.sy;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'alphabetic';
+            ctx.font = '12px "Segoe UI", sans-serif';
+            ctx.fillStyle = '#b8b4ac';
+            const copy = t();
+            const locale = uiLang === 'en' ? 'en-US' : 'ru-RU';
+            const count = lastTreeCount == null ? 416065 : lastTreeCount;
+            const cardLines = [
+              count.toLocaleString(locale) + ' ' + treeWord(count) + ', ' + copy.cardLines[0]
+            ].concat(copy.cardLines.slice(1));
+            cardLines.forEach(function (line) {
+              if (line) ctx.fillText(line, x, y);
+              y += 16 * view.sy;
+            });
+            y += 6 * view.sy;
+            ctx.strokeStyle = 'rgba(244,241,234,0.16)';
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(right - 12 * view.sx, y);
+            ctx.stroke();
+            y += 16 * view.sy;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(copy.legend, x, y);
+            y += 10 * view.sy;
+            const colors = ['#d68c45', '#ffc9b9', '#fefee3', '#8ab996', '#4c956c', '#286342'];
+            const barW = width - 24 * view.sx;
+            colors.forEach(function (color, i) {
+              ctx.fillStyle = color;
+              ctx.fillRect(x + i * (barW / 6), y, barW / 6 + 0.5, 12 * view.sy);
+            });
+            y += 26 * view.sy;
+            ctx.fillStyle = '#b8b4ac';
+            ctx.fillText(copy.less, x, y);
+            ctx.textAlign = 'right';
+            ctx.fillText(copy.more, right - 12 * view.sx, y);
+            y += 18 * view.sy;
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(copy.noteLines[0], x, y);
+            y += 16 * view.sy;
+            ctx.fillText(copy.noteLines[1], x, y);
+            const scale = document.querySelector('#scale-slot svg');
+            if (scale) {
+              const sr = scale.getBoundingClientRect();
+              const sx1 = sr.left * view.sx;
+              const sy1 = sr.top * view.sy;
+              const sx2 = sr.right * view.sx;
+              const sy2 = sr.bottom * view.sy;
+              ctx.fillStyle = '#b8b4ac';
+              ctx.textAlign = 'center';
+              ctx.fillText((document.getElementById('scale-slot').innerText || '').trim(), (sx1 + sx2) / 2, sy1 + 11 * view.sy);
+              ctx.strokeStyle = '#b8b4ac';
+              ctx.lineWidth = 1.5;
+              ctx.beginPath();
+              ctx.moveTo(sx1 + 1, sy1 + 8 * view.sy);
+              ctx.lineTo(sx1 + 1, sy2 - 1);
+              ctx.lineTo(sx2 - 1, sy2 - 1);
+              ctx.lineTo(sx2 - 1, sy1 + 8 * view.sy);
+              ctx.stroke();
+              ctx.textAlign = 'left';
+            }
+          }
+
+          function drawTitle() {
+            const view = viewMetrics();
+            const copy = t();
+            const line1 = copy.titleLines[0];
+            const line2 = copy.titleLines[1];
+            const sub = copy.sub;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'alphabetic';
+            ctx.font = '22px "Oranienbaum", serif';
+            const titleW = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
+            ctx.font = '12px "Segoe UI", sans-serif';
+            const subW = ctx.measureText(sub).width;
+            const padX = 18 * view.sx;
+            const plaqueW = Math.max(titleW, subW) + padX * 2;
+            const plaqueH = 99 * view.sy;
+            const plaqueX = (out.width - plaqueW) / 2;
+            const plaqueY = 16 * view.sy;
+            roundRect(plaqueX, plaqueY, plaqueW, plaqueH, 10 * Math.min(view.sx, view.sy));
+            ctx.fillStyle = '#2c353c';
+            ctx.fill();
+            ctx.font = '22px "Oranienbaum", serif';
+            ctx.fillStyle = '#ffc9b9';
+            ctx.fillText(line1, out.width / 2, 48 * view.sy);
+            ctx.fillText(line2, out.width / 2, 74 * view.sy);
+            ctx.font = '12px "Segoe UI", sans-serif';
+            ctx.fillStyle = '#b8b4ac';
+            ctx.fillText(sub, out.width / 2, 98 * view.sy);
+            ctx.textAlign = 'left';
+          }
+
+          function paint() {
+            ctx.fillStyle = '#0b1220';
+            ctx.fillRect(0, 0, out.width, out.height);
+            ctx.drawImage(base, 0, 0, out.width, out.height);
+            ctx.drawImage(deck, 0, 0, out.width, out.height);
+            drawCallouts();
+            drawTitle();
+            drawCard();
+          }
+
+          function afterRender(done) {
+            if (!mapboxMap || typeof mapboxMap.once !== 'function') {
+              done();
+              return;
+            }
+            let finished = false;
+            const go = function () {
+              if (finished) return;
+              finished = true;
+              done();
+            };
+            mapboxMap.once('render', go);
+            setTimeout(function () {
+              if (finished) return;
+              mapboxMap.once('render', go);
+              if (typeof mapboxMap.triggerRepaint === 'function') mapboxMap.triggerRepaint();
+            }, 180);
+            if (typeof mapboxMap.triggerRepaint === 'function') mapboxMap.triggerRepaint();
+          }
+
+          setCam(-12);
+          const stream = out.captureStream(30);
+          const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+          const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+          const chunks = [];
+          rec.ondataavailable = function (event) {
+            if (event.data && event.data.size) chunks.push(event.data);
+          };
+          rec.onstop = function () {
+            hide.remove();
+            stream.getTracks().forEach(function (track) { track.stop(); });
+            const blob = new Blob(chunks, { type: 'video/webm' });
+            window.__videoBlob = blob;
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'berlin-trees-orbit.webm';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setCam(-12);
+          };
+          rec.start(200);
+          const start = performance.now();
+          let stopped = false;
+          function step() {
+            if (stopped) return;
+            const elapsed = performance.now() - start;
+            if (elapsed < 9000) setCam(-12 + 360 * (elapsed / 9000));
+            else setCam(-12);
+            afterRender(function () {
+              paint();
+              if (elapsed >= 10500) {
+                stopped = true;
+                setCam(-12);
+                afterRender(function () {
+                  paint();
+                  rec.requestData();
+                  setTimeout(function () { rec.stop(); }, 250);
+                });
+              } else {
+                setTimeout(step, 16);
+              }
+            });
+          }
+          afterRender(step);
+        }, 700);
+      }
+
+      (async function customize() {
+        try {
+          if (!window.BERLIN_BEZIRKE || !window.BERLIN_BEZIRKE.features) {
+            throw new Error('Нет файла контуров районов');
+          }
+
+          if ('scrollRestoration' in history) {
+            history.scrollRestoration = 'manual';
+          }
+          window.scrollTo(0, 0);
+          window.addEventListener('scroll', function () {
+            if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) {
+              window.scrollTo(0, 0);
+            }
+          });
+
+          await waitForMap();
+          pinMapFrame();
+          window.dispatchEvent(new Event('resize'));
+          window.addEventListener('berlin-language', function () {
+            pinMapFrame();
+            fitBerlinInView();
+          });
+
+          let dataset = loadLocalTrees();
+          if (dataset && !dataset.fromHex) {
+            statusKind = 'reading';
+            setStatus(t().reading);
+            dataset = filterTreesToDistricts(dataset);
+          }
+
+          if (dataset && dataset.rows.length) {
+            addMapData(dataset, false);
+            if (typeof KeplerGl.toggleModal === 'function') {
+              store.dispatch(KeplerGl.toggleModal(null));
+            }
+            startCallouts(store);
+            setCaption(treeTotal(dataset));
+          }
+
+          if (!dataset || !dataset.rows.length) {
+            throw new Error('Пустой ответ по деревьям');
+          }
+
+          if (typeof KeplerGl.toggleModal === 'function') {
+            store.dispatch(KeplerGl.toggleModal(null));
+          }
+          startCallouts(store);
+          setCaption(treeTotal(dataset));
+          watchMapScale();
+          pinMapFrame();
+          window.dispatchEvent(new Event('resize'));
+          restoreCamera();
+          watchBasemap();
+          setTimeout(function () {
+            hideKeplerChrome();
+            watchBasemap();
+            pinMapFrame();
+            window.dispatchEvent(new Event('resize'));
+            restoreCamera();
+            if (/[?&]record=1(?:&|$)/.test(location.search)) {
+              setTimeout(recordOrbitVideo, 1400);
+            }
+          }, 350);
+        } catch (err) {
+          console.error(err);
+          fail(t().missing);
+        }
+      })();
+    }
+  </script>
+</body>
+</html>
