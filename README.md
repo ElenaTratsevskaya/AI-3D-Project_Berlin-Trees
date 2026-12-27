@@ -14,16 +14,18 @@ Kepler.gl — открытый инструмент для визуальног�
 
 Данные о деревьях взяты из темы **Baumbestand Berlin** на Geoportal Berlin.
 
-- Geoportal Berlin: [https://gdi.berlin.de/viewer/main/](https://gdi.berlin.de/viewer/main/)  
+- Geoportal Berlin: [ссылка](https://gdi.berlin.de/viewer/main/)  
   Официальный геопортал земли Берлин: карты, слои и геосервисы города.
 - Описание набора: [Baumbestand Berlin](https://daten.berlin.de/datensaetze/baumbestand-berlin-wfs-48ad3a23)  
   Набор включает уличные деревья и часть деревьев в общественных зелёных насаждениях. Это кадастр деревьев, за которые отвечают районные ведомства. Частных деревьев, леса и многих крупных парков в нём нет.
-- Сервис данных: [https://gdi.berlin.de/services/wfs/baumbestand](https://gdi.berlin.de/services/wfs/baumbestand)
-- Контуры районов: официальные границы Bezirke из ALKIS, сервис [https://gdi.berlin.de/services/wfs/alkis_bezirke](https://gdi.berlin.de/services/wfs/alkis_bezirke)
+- Сервис данных: [ссылка](https://gdi.berlin.de/services/wfs/baumbestand)
+- Контуры районов: официальные границы Bezirke из ALKIS, [сервис](https://gdi.berlin.de/services/wfs/alkis_bezirke)
 
 На карте показаны **416 065** деревьев в шести районах и в полосе до 500 м вокруг них. Каждый шестиугольник собирает деревья на участке радиусом 120 метров, площадью около 3,7 гектара.
 
 Лицензия исходных данных: Datenlizenz Deutschland – Zero – Version 2.0.
+
+--> **[Интерактивная карта](https://elenatratsevskaya.github.io/AI-3D-Project_Berlin-Trees/)**
 
 ## Что сделано
 
@@ -125,10 +127,10 @@ Kepler.gl — открытый инструмент для визуальног�
 ### Скриншоты
 
 <img width="1919" height="931" alt="21" src="https://github.com/user-attachments/assets/814c03e1-bc17-408d-a543-338c57cd5073" />
-</br>
+</br></br>
 
 <img width="1917" height="928" alt="22" src="https://github.com/user-attachments/assets/df262993-a770-4a1e-a865-41f54a69faa6" />
-
+</br></br>
 <img width="1917" height="930" alt="23" src="https://github.com/user-attachments/assets/e06c2fc1-df0e-4826-ba9d-59f42ad2c205" />
 
 
